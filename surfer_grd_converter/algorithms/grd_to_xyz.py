@@ -26,7 +26,7 @@ class GrdToXyzAlgorithm(QgsProcessingAlgorithm):
 
     def initAlgorithm(self, config=None):
         self.addParameter(QgsProcessingParameterFile(
-            "INPUT", "Input GRD file", behavior=QgsProcessingParameterFile.File,
+            "INPUT", "Input GRD file", behavior=QgsProcessingParameterFile.Behavior.File,
             fileFilter="Surfer GRD (*.grd)"))
         self.addParameter(QgsProcessingParameterBoolean(
             "EXCLUDE_BLANK", "Exclude Surfer blank values", defaultValue=True))

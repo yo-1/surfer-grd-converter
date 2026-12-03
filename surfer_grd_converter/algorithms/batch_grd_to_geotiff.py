@@ -27,7 +27,7 @@ class BatchGrdToGeotiffAlgorithm(QgsProcessingAlgorithm):
     def initAlgorithm(self, config=None):
         self.addParameter(QgsProcessingParameterFile(
             "INPUT", "Input folder with .grd files",
-            behavior=QgsProcessingParameterFile.Folder))
+            behavior=QgsProcessingParameterFile.Behavior.Folder))
         self.addParameter(QgsProcessingParameterCrs(
             "CRS", "Output CRS (GRD carries no CRS)", optional=True))
         self.addParameter(QgsProcessingParameterFolderDestination(
@@ -40,5 +40,8 @@ class BatchGrdToGeotiffAlgorithm(QgsProcessingAlgorithm):
         crs_text = crs.authid() if crs and crs.isValid() else None
         results = batch_grd_to_geotiff(src_dir, dst_dir, crs=crs_text)
         for entry in results:
-            feedback.pushInfo("%s: %s" % (entry["file"], entry["status"]))
+            line = "%s: %s" % (entry["file"], entry["status"])
+            if entry["error"]:
+                line += " - " + entry["error"]
+            feedback.pushInfo(line)
         return {"OUTPUT": dst_dir}

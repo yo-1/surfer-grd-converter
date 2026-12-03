@@ -6,7 +6,7 @@ wrappers around these functions.
 
 Surfer facts baked into the defaults:
 - GSAG (Surfer 6 ASCII) starts with DSAA, GSBG with DSBB,
-  GS7BG (Surfer 7+ binary) with DSRF. All share the .grd extension,
+  GS7BG (Surfer 7+ binary) with DSRB. All share the .grd extension,
   so detection is by magic bytes, never by extension alone.
 - The Surfer blank (no-data) value is 1.70141e38.
 - A GRD header carries only an X/Y range, no CRS. Callers must
@@ -31,7 +31,7 @@ BLANK = 1.70141e38
 _MAGIC = {
     b"DSAA": "GSAG",
     b"DSBB": "GSBG",
-    b"DSRF": "GS7BG",
+    b"DSRB": "GS7BG",
 }
 
 
@@ -40,6 +40,21 @@ def detect_format(path):
     with open(path, "rb") as fh:
         magic = fh.read(4)
     return _MAGIC.get(magic)
+
+
+def _source_nodata(src):
+    """NoData value GDAL reports for the source's first band, or None.
+
+    Surfer 7 grids carry their blank value in the file header, and it
+    is not always the Surfer standard 1.70141e38, so callers must not
+    assume the constant when the dataset itself declares a value.
+    """
+    ds = gdal.Open(src)
+    if ds is None:
+        return None
+    value = ds.GetRasterBand(1).GetNoDataValue()
+    ds = None
+    return value
 
 
 def _translate(src, dst, driver, crs=None, nodata=None, extra=None):
@@ -107,7 +122,10 @@ def grd_to_geotiff(src, dst, crs=None, nodata_mode="blank",
         extra = {}
         if compression:
             extra["creationOptions"] = ["COMPRESS=%s" % compression]
-        return _translate(src, dst, "GTiff", crs=crs, nodata=BLANK,
+        nodata = _source_nodata(src)
+        if nodata is None:
+            nodata = BLANK
+        return _translate(src, dst, "GTiff", crs=crs, nodata=nodata,
                           extra=extra)
     if nodata_mode == "value":
         if nodata_value is None:
@@ -138,6 +156,8 @@ def grd_to_xyz(src, dst, exclude_blank=True):
         raise RuntimeError("cannot open %s" % src)
     arr = ds.ReadAsArray()
     gt = ds.GetGeoTransform()
+    src_nodata = ds.GetRasterBand(1).GetNoDataValue()
+    mask = ds.GetRasterBand(1).GetMaskBand().ReadAsArray()
     rows = 0
     with open(dst, "w", newline="") as fh:
         writer = csv.writer(fh)
@@ -149,7 +169,10 @@ def grd_to_xyz(src, dst, exclude_blank=True):
                 # Blank test uses a threshold, not equality: binary
                 # GRD stores Float32, so 1.70141e38 round-trips as
                 # 1.701410009187828e+38 and an exact match would miss it.
-                if exclude_blank and value >= BLANK * 0.99:
+                if exclude_blank and (
+                        value >= BLANK * 0.99
+                        or (src_nodata is not None and value == src_nodata)
+                        or mask[row, col] == 0):
                     continue
                 x = gt[0] + (col + 0.5) * gt[1]
                 writer.writerow(["%.10g" % x, "%.10g" % y, "%.10g" % value])
@@ -194,17 +217,52 @@ def raster_to_grd(src, dst, driver="GSBG"):
 def batch_grd_to_geotiff(src_dir, dst_dir, crs=None, nodata_mode="blank"):
     """Convert every .grd file in src_dir. Returns a list of dicts
     with keys: file, detected_format, status, output, error.
+    Status is "ok", "failed" or "skipped". Files already present in
+    dst_dir are never overwritten; their inputs are "skipped".
     """
     os.makedirs(dst_dir, exist_ok=True)
+    # Snapshot what is already in the output folder. Batch conversion
+    # never overwrites pre-existing files: an input whose output name
+    # matches an existing entry is skipped and reported, so rerunning
+    # a batch cannot silently destroy earlier results. The comparison
+    # is case-insensitive because the plugin targets Windows, whose
+    # filesystem treats SAMPLE.TIF and sample.tif as the same file.
+    existing_outputs = {name.lower() for name in os.listdir(dst_dir)}
     results = []
+    seen_outputs = {}
     for name in sorted(os.listdir(src_dir)):
         if not name.lower().endswith(".grd"):
             continue
         src = os.path.join(src_dir, name)
         dst = os.path.join(dst_dir, os.path.splitext(name)[0] + ".tif")
-        entry = {"file": name, "detected_format": detect_format(src),
+        entry = {"file": name, "detected_format": None,
                  "status": "ok", "output": dst, "error": ""}
+        if not os.path.isfile(src):
+            entry["status"] = "failed"
+            entry["output"] = ""
+            entry["error"] = "not a regular file, skipped"
+            results.append(entry)
+            continue
+        key = os.path.basename(dst).lower()
+        if key in existing_outputs:
+            entry["status"] = "skipped"
+            entry["output"] = ""
+            entry["error"] = ("output %s already exists; existing file "
+                              "kept, not overwritten"
+                              % os.path.basename(dst))
+            results.append(entry)
+            continue
+        if key in seen_outputs:
+            entry["status"] = "failed"
+            entry["output"] = ""
+            entry["error"] = ("output name %s collides with %s; skipped "
+                              "to avoid overwriting its result"
+                              % (os.path.basename(dst), seen_outputs[key]))
+            results.append(entry)
+            continue
+        seen_outputs[key] = name
         try:
+            entry["detected_format"] = detect_format(src)
             grd_to_geotiff(src, dst, crs=crs, nodata_mode=nodata_mode)
         except Exception as exc:  # keep the batch going, report per file
             entry["status"] = "failed"

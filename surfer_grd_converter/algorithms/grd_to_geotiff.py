@@ -27,7 +27,7 @@ class GrdToGeotiffAlgorithm(QgsProcessingAlgorithm):
 
     def initAlgorithm(self, config=None):
         self.addParameter(QgsProcessingParameterFile(
-            "INPUT", "Input GRD file", behavior=QgsProcessingParameterFile.File,
+            "INPUT", "Input GRD file", behavior=QgsProcessingParameterFile.Behavior.File,
             fileFilter="Surfer GRD (*.grd)"))
         self.addParameter(QgsProcessingParameterCrs(
             "CRS", "Output CRS (GRD carries no CRS)", optional=True))
@@ -39,7 +39,7 @@ class GrdToGeotiffAlgorithm(QgsProcessingAlgorithm):
             defaultValue=0))
         self.addParameter(QgsProcessingParameterNumber(
             "NODATA_VALUE", "NoData value (used when remapping)",
-            QgsProcessingParameterNumber.Double, defaultValue=-9999.0))
+            QgsProcessingParameterNumber.Type.Double, defaultValue=-9999.0))
         self.addParameter(QgsProcessingParameterEnum(
             "COMPRESSION", "GeoTIFF compression",
             options=["LZW", "DEFLATE", "NONE"], defaultValue=0))
