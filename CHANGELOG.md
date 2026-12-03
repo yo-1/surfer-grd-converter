@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.1 - 2026-12-03 (portal submission fixes; prepared 2026-11-27, released 2026-12-03)
+- metadata に homepage（GitHub リポジトリ URL）を追加（ポータルの検証で必須だった）
 - パッケージ内にLICENSEを同梱し、metadata の experimental を False に変更
 - Qt6 enum のスコープ化（Behavior.File/Folder、Type.Double）
 - Surfer 7（GS7BG）のマジックを DSRF から正しい DSRB へ修正（形式判定が None になっていた）

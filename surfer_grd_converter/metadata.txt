@@ -7,6 +7,7 @@ qgisMaximumVersion=3.99
 author=yo-1
 email=yo-1@geographic-information.net
 about=Bidirectional Surfer GRD conversion. GRD files carry no CRS, so GeoTIFF output needs a CRS supplied by the user. GS7BG writing is excluded in v0.1 because GDAL writing of it was unstable in testing.
+homepage=https://github.com/yo-1/surfer-grd-converter
 tracker=https://github.com/yo-1/surfer-grd-converter/issues
 repository=https://github.com/yo-1/surfer-grd-converter
 tags=Surfer,GRD,raster,conversion
