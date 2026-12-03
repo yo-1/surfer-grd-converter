@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.1 - 2026-12-03 (portal submission fixes; prepared 2026-11-27, released 2026-12-03)
+- description／about を確定した公開説明文（日英、docs/public-description.md）に差し替え
 - metadata に homepage（GitHub リポジトリ URL）を追加（ポータルの検証で必須だった）
 - パッケージ内にLICENSEを同梱し、metadata の experimental を False に変更
 - Qt6 enum のスコープ化（Behavior.File/Folder、Type.Double）
